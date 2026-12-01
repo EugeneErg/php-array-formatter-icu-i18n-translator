@@ -45,12 +45,16 @@ variable inside a string, a statement before `return`, a computed key.
 The output is formatted like Laravel's own files: short arrays, 4 spaces, single quotes, trailing commas, keys in their
 order. PHP reads it back exactly (checked by a test). Pass `strictTypes: true` to add `declare(strict_types=1);`.
 
-## The messages are ICU
+## Message syntax
 
-Values are ICU messages: `{name}`, `{count, plural, …}`. Laravel's own syntax — `:name` placeholders and
-`apple|apples` pluralization — is not converted. In an ICU message `:name` is ordinary text, so a translation provider
-may translate or change it. Use this formatter with ICU messages, for example with
-[Laravel-icu-i18n-translate](https://github.com/EugeneErg/Laravel-icu-i18n-translate).
+Messages are ICU by default: `{name}`, `{count, plural, …}`. Laravel's own syntax — `:name` placeholders and
+`apple|apples` pluralization — needs `LaravelSyntax` (package `eugene-erg/laravel-syntax-icu-i18n-translator`):
+
+```php
+new PhpArrayFormatter(new LaravelSyntax());
+```
+
+It turns Laravel messages into ICU for the translator and back, so the files stay native Laravel.
 
 ## Development
 

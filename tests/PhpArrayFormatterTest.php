@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Tests;
 
 use EugeneErg\IcuI18nTranslator\DataTransferObjects\FilePathContainer;
+use EugeneErg\IcuI18nTranslator\DataTransferObjects\TranslationFile;
+use EugeneErg\IcuI18nTranslator\FileLanguages;
+use EugeneErg\IcuI18nTranslator\Syntax\TextSyntax;
+use EugeneErg\IcuI18nTranslator\Testing\InMemoryTranslator;
+use EugeneErg\ICUMessageFormatParser\DataTransferObjects\Types;
 use EugeneErg\ICUMessageFormatParser\Parser;
 use EugeneErg\PhpArrayFormatterIcuI18nTranslator\Exceptions\PhpArrayFormatException;
 use EugeneErg\PhpArrayFormatterIcuI18nTranslator\PhpArrayFormatter;
@@ -51,26 +56,56 @@ final class PhpArrayFormatterTest extends TestCase
         }
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function strings(FilePathContainer $tree): array
+    {
+        return array_map(
+            static fn (FilePathContainer|Types $child): array|string => $child instanceof FilePathContainer ? self::strings($child) : (string) $child,
+            $tree->children,
+        );
+    }
+
+    #[Test]
+    public function theWholePathKeepsPlaceholders(): void
+    {
+        $memory = new InMemoryTranslator(['php' => new PhpArrayFormatter()], ['Hello, ' => 'Привет, ']);
+        $memory->translator->addFile('php', 'm', "<?php\nreturn ['hi' => 'Hello, {name}'];", 'en');
+
+        $this->assertSame("<?php\n\nreturn [\n    'hi' => 'Привет, {name}',\n];\n", $memory->translator->getFile('php', 'm', 'ru'));
+        $this->assertSame(FileLanguages::One, (new PhpArrayFormatter())->languages());
+    }
+
+    #[Test]
+    public function invalidMessagesNameTheirKey(): void
+    {
+        $this->expectException(PhpArrayFormatException::class);
+        $this->expectExceptionMessage('"a.b": ');
+
+        (new PhpArrayFormatter())->parse("<?php\nreturn ['a' => ['b' => '{n, plural']];", 'en');
+    }
+
     #[Test]
     public function aLaravelFileIsReadWithoutRunningIt(): void
     {
-        $this->assertEquals(new FilePathContainer([
+        $this->assertSame([
             'welcome' => 'Hello, {name}!',
             'dont' => "Don't \\ stop",
-            'cart' => new FilePathContainer([
+            'cart' => [
                 'items' => '{count, plural, one {# item} other {# items}}',
-                'empty' => new FilePathContainer(),
-            ]),
-            'days' => new FilePathContainer(['Mon', 'Tue']),
+                'empty' => [],
+            ],
+            'days' => ['Mon', 'Tue'],
             404 => 'Not found',
-        ]), (new PhpArrayFormatter())->parse(self::FILE));
+        ], self::strings((new PhpArrayFormatter())->parse(self::FILE, 'en')->first()));
     }
 
     #[Test]
     public function aFileIsWrittenBackAsItWas(): void
     {
         $formatter = new PhpArrayFormatter();
-        $written = $formatter->format($formatter->parse(self::FILE));
+        $written = $formatter->format($formatter->parse(self::FILE, 'en'));
 
         $this->assertSame(self::FILE, $written);
         $this->assertSame(self::execute(self::FILE), self::execute($written), 'PHP reads both the same');
@@ -80,7 +115,7 @@ final class PhpArrayFormatterTest extends TestCase
     public function writtenTextIsWhatPhpReads(): void
     {
         $text = "It's a \\'tricky\\' one\\\\ with \"quotes\" and \$dollars {0}\nand lines";
-        $written = (new PhpArrayFormatter())->format(new FilePathContainer(['t' => $text]));
+        $written = (new PhpArrayFormatter(new TextSyntax()))->format(TranslationFile::single('en', new FilePathContainer(['t' => (new TextSyntax())->toIcu($text, 'en')])));
 
         $this->assertSame(['t' => $text], self::execute($written));
     }
@@ -105,21 +140,21 @@ final class PhpArrayFormatterTest extends TestCase
             );
             PHP;
 
-        $this->assertEquals(new FilePathContainer([
+        $this->assertSame([
             'double' => "Tab\there",
             'joined' => 'one two three',
             'nowdoc' => "Multi\nline",
-            'list' => new FilePathContainer([0 => 'a', 5 => 'b', 6 => 'c', 9 => 'd', 10 => 'e']),
-        ]), (new PhpArrayFormatter())->parse($file));
+            'list' => [0 => 'a', 5 => 'b', 6 => 'c', 9 => 'd', 10 => 'e'],
+        ], self::strings((new PhpArrayFormatter())->parse($file, 'en')->first()));
     }
 
     #[Test]
     public function strictTypesCanBeDeclared(): void
     {
-        $written = (new PhpArrayFormatter(strictTypes: true))->format(new FilePathContainer(['a' => (new Parser())->parse('{n, plural, other {#}}')]));
+        $written = (new PhpArrayFormatter(strictTypes: true))->format(TranslationFile::single('en', new FilePathContainer(['a' => (new Parser())->parse('{n, plural, other {#}}')])));
 
         $this->assertSame("<?php\n\ndeclare(strict_types=1);\n\nreturn [\n    'a' => '{n, plural, other {#}}',\n];\n", $written);
-        $this->assertSame("<?php\n\nreturn [];\n", (new PhpArrayFormatter())->format(new FilePathContainer()));
+        $this->assertSame("<?php\n\nreturn [];\n", (new PhpArrayFormatter())->format(TranslationFile::single('en', new FilePathContainer())));
     }
 
     #[DataProvider('provideAnythingButLiteralsIsRefusedCases')]
@@ -129,7 +164,7 @@ final class PhpArrayFormatterTest extends TestCase
         $this->expectException(PhpArrayFormatException::class);
         $this->expectExceptionMessage($message);
 
-        (new PhpArrayFormatter())->parse($php);
+        (new PhpArrayFormatter())->parse($php, 'en');
     }
 
     /**
