@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace EugeneErg\PhpArrayFormatterIcuI18nTranslator;
 
 use EugeneErg\IcuI18nTranslator\DataTransferObjects\FilePathContainer;
+use EugeneErg\IcuI18nTranslator\DataTransferObjects\Message;
 use EugeneErg\IcuI18nTranslator\DataTransferObjects\TranslationFile;
 use EugeneErg\IcuI18nTranslator\Exceptions\TranslatorExceptionInterface;
 use EugeneErg\IcuI18nTranslator\FileLanguages;
 use EugeneErg\IcuI18nTranslator\FormatterInterface;
 use EugeneErg\IcuI18nTranslator\Syntax\IcuSyntax;
 use EugeneErg\IcuI18nTranslator\Syntax\MessageSyntaxInterface;
-use EugeneErg\ICUMessageFormatParser\DataTransferObjects\Types;
 use EugeneErg\PhpArrayFormatterIcuI18nTranslator\Exceptions\PhpArrayFormatException;
 use PhpParser\Error;
 use PhpParser\Node;
@@ -149,10 +149,10 @@ final readonly class PhpArrayFormatter implements FormatterInterface
         return new FilePathContainer($children);
     }
 
-    private function message(string $text, string $name, string $locale): Types
+    private function message(string $text, string $name, string $locale): Message
     {
         try {
-            return $this->syntax->toIcu($text, $locale);
+            return new Message($this->syntax->toIcu($text, $locale));
         } catch (TranslatorExceptionInterface $exception) {
             throw new PhpArrayFormatException("\"{$name}\": {$exception->getMessage()}", previous: $exception);
         }
@@ -171,7 +171,7 @@ final readonly class PhpArrayFormatter implements FormatterInterface
         foreach ($container->children as $key => $child) {
             $value = $child instanceof FilePathContainer
                 ? $this->export($child, $inner, $locale)
-                : self::quote($this->syntax->fromIcu($child, $locale));
+                : self::quote($this->syntax->fromIcu($child->types, $locale));
             $lines .= $inner . ($list ? '' : (is_int($key) ? $key : self::quote($key)) . ' => ') . $value . ",\n";
         }
 

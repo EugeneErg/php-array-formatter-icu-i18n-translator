@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Tests;
 
 use EugeneErg\IcuI18nTranslator\DataTransferObjects\FilePathContainer;
+use EugeneErg\IcuI18nTranslator\DataTransferObjects\Message;
 use EugeneErg\IcuI18nTranslator\DataTransferObjects\TranslationFile;
 use EugeneErg\IcuI18nTranslator\FileLanguages;
 use EugeneErg\IcuI18nTranslator\Syntax\TextSyntax;
 use EugeneErg\IcuI18nTranslator\Testing\InMemoryTranslator;
-use EugeneErg\ICUMessageFormatParser\DataTransferObjects\Types;
 use EugeneErg\ICUMessageFormatParser\Parser;
 use EugeneErg\PhpArrayFormatterIcuI18nTranslator\Exceptions\PhpArrayFormatException;
 use EugeneErg\PhpArrayFormatterIcuI18nTranslator\PhpArrayFormatter;
@@ -62,7 +62,7 @@ final class PhpArrayFormatterTest extends TestCase
     private static function strings(FilePathContainer $tree): array
     {
         return array_map(
-            static fn (FilePathContainer|Types $child): array|string => $child instanceof FilePathContainer ? self::strings($child) : (string) $child,
+            static fn (FilePathContainer|Message $child): array|string => $child instanceof FilePathContainer ? self::strings($child) : (string) $child->types,
             $tree->children,
         );
     }
@@ -115,7 +115,7 @@ final class PhpArrayFormatterTest extends TestCase
     public function writtenTextIsWhatPhpReads(): void
     {
         $text = "It's a \\'tricky\\' one\\\\ with \"quotes\" and \$dollars {0}\nand lines";
-        $written = (new PhpArrayFormatter(new TextSyntax()))->format(TranslationFile::single('en', new FilePathContainer(['t' => (new TextSyntax())->toIcu($text, 'en')])));
+        $written = (new PhpArrayFormatter(new TextSyntax()))->format(TranslationFile::single('en', new FilePathContainer(['t' => new Message((new TextSyntax())->toIcu($text, 'en'))])));
 
         $this->assertSame(['t' => $text], self::execute($written));
     }
@@ -151,7 +151,7 @@ final class PhpArrayFormatterTest extends TestCase
     #[Test]
     public function strictTypesCanBeDeclared(): void
     {
-        $written = (new PhpArrayFormatter(strictTypes: true))->format(TranslationFile::single('en', new FilePathContainer(['a' => (new Parser())->parse('{n, plural, other {#}}')])));
+        $written = (new PhpArrayFormatter(strictTypes: true))->format(TranslationFile::single('en', new FilePathContainer(['a' => new Message((new Parser())->parse('{n, plural, other {#}}'))])));
 
         $this->assertSame("<?php\n\ndeclare(strict_types=1);\n\nreturn [\n    'a' => '{n, plural, other {#}}',\n];\n", $written);
         $this->assertSame("<?php\n\nreturn [];\n", (new PhpArrayFormatter())->format(TranslationFile::single('en', new FilePathContainer())));
