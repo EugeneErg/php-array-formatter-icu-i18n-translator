@@ -54,7 +54,8 @@ writing it anew:
 file_put_contents('lang/ru/messages.php', $translator->updateFile('php', 'messages', file_get_contents('lang/ru/messages.php'), 'ru'));
 ```
 
-- only the values that changed are replaced (a changed concatenation or heredoc becomes one literal);
+- only the values that changed are replaced (a changed concatenation or heredoc becomes one literal; comments
+  inside it go after the new literal);
 - missing keys are added at the end of their array, with its indentation; in a list, without keys;
 - keys the source no longer has are removed with their comma and line; comments above them stay;
 - everything else — comments, order, quotes, alignment, `declare`, `array()` — stays as it is.

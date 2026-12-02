@@ -218,6 +218,19 @@ final class FormatOverTest extends TestCase
     }
 
     #[Test]
+    public function commentsInsideAReplacedValueStay(): void
+    {
+        $this->assertSame(
+            "<?php\nreturn ['a' => 'new' /*why*/];\n",
+            self::over("<?php\nreturn ['a' => 'a' . /*why*/ 'b'];\n", ['a' => 'new']),
+        );
+        $this->assertSame(
+            "<?php\nreturn [\n    'a' => 'new' // first\n        /** second */ # third\n    , // tail\n];\n",
+            self::over("<?php\nreturn [\n    'a' => 'a' // first\n        . /** second */ 'b' # third\n        . 'c', // tail\n];\n", ['a' => 'new']),
+        );
+    }
+
+    #[Test]
     public function aFileThatIsNotATranslationFileIsRefused(): void
     {
         $this->expectException(PhpArrayFormatException::class);

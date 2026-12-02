@@ -28,8 +28,13 @@ use PhpParser\Parser;
 use PhpParser\ParserFactory;
 
 use function count;
+use function is_array;
 use function is_int;
 use function strlen;
+use function token_get_all;
+
+use const T_COMMENT;
+use const T_DOC_COMMENT;
 
 /**
  * PHP array translation files, as Laravel keeps them in lang/en/*.php:
@@ -117,6 +122,28 @@ final readonly class PhpArrayFormatter implements MergingFormatterInterface
         }
 
         return $items;
+    }
+
+    /**
+     * The comments inside a value that is replaced, to go after the new one: a block comment as
+     * it is, a line comment with its line break, so that what follows it stays code. Read from
+     * the tokens of the value: the syntax tree keeps only comments that come before a node.
+     */
+    private static function innerComments(Node $value, Edits $edits, string $indent): string
+    {
+        $code = $edits->at($value->getStartFilePos(), $value->getEndFilePos() + 1 - $value->getStartFilePos());
+        $comments = '';
+        $line = false;
+
+        foreach (token_get_all('<?php ' . $code) as $token) {
+            if (is_array($token) && ($token[0] === T_COMMENT || $token[0] === T_DOC_COMMENT)) {
+                $text = rtrim($token[1]);
+                $comments .= ($line ? "\n" . $indent . '    ' : ' ') . $text;
+                $line = !str_starts_with($text, '/*');
+            }
+        }
+
+        return $comments . ($line ? "\n" . $indent : '');
     }
 
     private static function multiLine(Array_ $array, Edits $edits): bool
@@ -314,10 +341,11 @@ final readonly class PhpArrayFormatter implements MergingFormatterInterface
                 || $item->value instanceof Array_
                 || self::text($item->value, $name) !== $this->syntax->fromIcu($child->types, $locale)
             ) {
+                $indent = self::indentation($edits, $item->getStartFilePos());
                 $edits->replace(
                     $item->value->getStartFilePos(),
                     $item->value->getEndFilePos() + 1,
-                    $this->value($child, self::indentation($edits, $item->getStartFilePos()), $locale),
+                    $this->value($child, $indent, $locale) . self::innerComments($item->value, $edits, $indent),
                 );
             }
         }
