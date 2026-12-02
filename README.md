@@ -45,6 +45,24 @@ variable inside a string, a statement before `return`, a computed key.
 The output is formatted like Laravel's own files: short arrays, 4 spaces, single quotes, trailing commas, keys in their
 order. PHP reads it back exactly (checked by a test). Pass `strictTypes: true` to add `declare(strict_types=1);`.
 
+## Writing over a file
+
+`updateFile()` (and `php artisan i18n:sync` of the Laravel package) writes the texts into an existing file instead of
+writing it anew:
+
+```php
+file_put_contents('lang/ru/messages.php', $translator->updateFile('php', 'messages', file_get_contents('lang/ru/messages.php'), 'ru'));
+```
+
+- only the values that changed are replaced (a changed concatenation or heredoc becomes one literal; comments
+  inside it go after the new literal);
+- missing keys are added at the end of their array, with its indentation; in a list, without keys;
+- keys the source no longer has are removed with their comma and line; comments above them stay;
+- everything else — comments, order, quotes, alignment, `declare`, `array()` — stays as it is.
+
+The result is read back and compared with what was meant before it is returned; if they differ, nothing is written
+and `PhpArrayFormatException` says so.
+
 ## Message syntax
 
 Messages are ICU by default: `{name}`, `{count, plural, …}`. Laravel's own syntax — `:name` placeholders and
