@@ -403,9 +403,9 @@ final readonly class PhpArrayFormatter implements MergingFormatterInterface
             if ($child instanceof Message) {
                 $texts[$path . $key] = $this->syntax->fromIcu($child->types, $locale);
             } elseif ($child->children === []) {
-                $texts[$path . $key . '.'] = '[]'; // an empty group is still there
+                $texts[$path . $key . "\0"] = '[]'; // an empty group is still there
             } else {
-                foreach ($this->texts($child, $locale, $path . $key . '.') as $name => $text) {
+                foreach ($this->texts($child, $locale, $path . $key . "\0") as $name => $text) { // a key may hold a dot
                     $texts[$name] = $text;
                 }
             }
